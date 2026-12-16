@@ -41,7 +41,7 @@ int* read_record_board(const char*);
 void open_record_board();
 int comparator(const void*, const void*);
 
-// TODO: create struct controls and init it in main and send it in func and threads
+// TODO: Calculate difference beetwen frames and update only them
 char move_up = 'w';
 char move_down = 's';
 char move_right = 'd';
@@ -82,16 +82,16 @@ int main() {
         fgets(buffer, INPUT_BUFFER_SIZE, stdin);
         // buffer[strlen(buffer) - 1] = '\0';
         buffer[strcspn(buffer, "\n")] = 0;
-        if (!strcmp(buffer, "play")) {
+        if (!strcmp(buffer, "play") || !strcmp(buffer, "p")) {
             system("clear");
             start_game();
-        } else if (!strcmp(buffer, "settings")) {
+        } else if (!strcmp(buffer, "settings") || !strcmp(buffer, "s")) {
             system("clear");
             open_settings(config);
-        } else if (!strcmp(buffer, "quit")) {
+        } else if (!strcmp(buffer, "quit") || !strcmp(buffer, "q")) {
             system("clear");
             return 0;
-        } else if (!strcmp(buffer, "record board")) {
+        } else if (!strcmp(buffer, "record board") || !strcmp(buffer, "rb")) {
             system("clear");
             open_record_board();
         } else {
@@ -130,7 +130,7 @@ void open_settings(const char *config) {
         fgets(buffer, INPUT_BUFFER_SIZE, stdin);
         // buffer[strlen(buffer) - 1] = '\0';
         buffer[strcspn(buffer, "\n")] = 0;
-        if (!strcmp(buffer, "move up")) {
+        if (!strcmp(buffer, "move up") || !strcmp(buffer, "mu")) {
             printf("Print new binding\n");
             char res = read_binding();
             if (res == '\0') {
@@ -144,7 +144,7 @@ void open_settings(const char *config) {
                 sleep(1);
                 system("clear");
             }
-        } else if (!strcmp(buffer, "move down")) {
+        } else if (!strcmp(buffer, "move down") || !strcmp(buffer, "md")) {
             printf("Print new binding\n");
             char res = read_binding();
             if (res == '\0') {
@@ -158,7 +158,7 @@ void open_settings(const char *config) {
                 sleep(1);
                 system("clear");
             }
-        } else if (!strcmp(buffer, "move right")) {
+        } else if (!strcmp(buffer, "move right") || !strcmp(buffer, "mr")) {
             printf("Print new binding\n");
             char res = read_binding();
             if (res == '\0') {
@@ -172,7 +172,7 @@ void open_settings(const char *config) {
                 sleep(1);
                 system("clear");
             }
-        } else if (!strcmp(buffer, "move left")){
+        } else if (!strcmp(buffer, "move left") || !strcmp(buffer, "ml")){
             printf("Print new binding\n");
             char res = read_binding();
             if (res == '\0') {
@@ -186,10 +186,10 @@ void open_settings(const char *config) {
                 sleep(1);
                 system("clear");
             }
-        } else if (!strcmp(buffer, "back")) {
+        } else if (!strcmp(buffer, "back") || !strcmp(buffer, "b")) {
             system("clear");
             return;
-        } else if (!strcmp(buffer, "quit")) {
+        } else if (!strcmp(buffer, "quit") || !strcmp(buffer, "q")) {
             system("clear");
             exit(0);
         } else {
@@ -273,7 +273,6 @@ void start_game() {
         if (!asprintf(&debug_str,
                 "Debug: p_x = %d, p_y = %d\n"
                 "Debug: frames_calc = %llu\n"
-                /* TODO: print all snakes nodes */
                 "Debug: head_coor = %d, %d\n",
                 food.x, food.y, frames_calc, head.x, head.y)) {
             fprintf(stderr, "Cannot init debug string");
@@ -608,17 +607,20 @@ void open_record_board() {
                 free(formated);
             }
         }
-        strcat(buffer, "\nQuit\n\nInput: ");
+        strcat(buffer, "\nBack\nQuit\n\nInput: ");
         printf("%s", buffer);
 
         char input_buffer[INPUT_BUFFER_SIZE];
         fgets(input_buffer, INPUT_BUFFER_SIZE, stdin);
         input_buffer[strcspn(input_buffer, "\n")] = 0;
-        if (!strcmp(input_buffer, "quit")) {
+        if (!strcmp(input_buffer, "back") || !strcmp(input_buffer, "b")) {
             system("clear");
             return;
+        } else if (!strcmp(input_buffer, "quit") || !strcmp(input_buffer, "q")) {
+            system("clear");
+            exit(0);
         } else {
-            printf("Enter quit to proceed\n");
+            printf("Enter back or quit to proceed\n");
             sleep(1);
             system("clear");
         }
