@@ -16,6 +16,9 @@ exit(0);
 #endif
 
 #define DEBUG 0
+#define INPUT_BUFFER_SIZE 20
+#define RECORD_FILE "record-board.bin"
+#define MAX_RECORDS_AMOUNT 9
 
 typedef struct Vector2 {
     int x;
@@ -33,8 +36,10 @@ void *read_input(void*);
 int vec2_cmp(const Vector2, const Vector2);
 Vector2 vec2_sum(const Vector2, const Vector2);
 Vector2 generate_food(const Vector2*, const size_t, const Vector2);
-
-// TODO: local records board
+void save_record_board(const char*, const int[], const size_t);
+int* read_record_board(const char*);
+void open_record_board();
+int comparator(const void*, const void*);
 
 // TODO: create struct controls and init it in main and send it in func and threads
 char move_up = 'w';
@@ -53,6 +58,7 @@ int main() {
         "Great Snake Game\n"
         "----------------\n"
         "Play\n"
+        "Record Board\n"
         "Settings\n"
         "Quit\n"
         "\n"
@@ -72,8 +78,8 @@ int main() {
     system("clear");
     while (1) {
         printf("%s", menu);
-        char buffer[10];
-        fgets(buffer, 10, stdin);
+        char buffer[INPUT_BUFFER_SIZE];
+        fgets(buffer, INPUT_BUFFER_SIZE, stdin);
         // buffer[strlen(buffer) - 1] = '\0';
         buffer[strcspn(buffer, "\n")] = 0;
         if (!strcmp(buffer, "play")) {
@@ -85,8 +91,11 @@ int main() {
         } else if (!strcmp(buffer, "quit")) {
             system("clear");
             return 0;
+        } else if (!strcmp(buffer, "record board")) {
+            system("clear");
+            open_record_board();
         } else {
-            printf("Enter play, settings or quit to proceed\n");
+            printf("Enter play, settings, record board or quit to proceed\n");
             sleep(1);
             system("clear");
         }
@@ -112,13 +121,13 @@ void open_settings(const char *config) {
         char *settings;
         if (!asprintf(&settings, settings_proto,
                     move_up, move_down, move_right, move_left)) {
-            fprintf(stderr, "Error: Cannot init settings");
+            fprintf(stderr, "Error: Cannot init settings\n");
             exit(1);
         }
         printf("%s", settings);
         free(settings);
-        char buffer[12];
-        fgets(buffer, 12, stdin);
+        char buffer[INPUT_BUFFER_SIZE];
+        fgets(buffer, INPUT_BUFFER_SIZE, stdin);
         // buffer[strlen(buffer) - 1] = '\0';
         buffer[strcspn(buffer, "\n")] = 0;
         if (!strcmp(buffer, "move up")) {
@@ -380,8 +389,6 @@ void start_game() {
         append_buffer(&game_screen_b, &game_screen_b_size,
                 game_labels, strlen(game_labels));
         free(game_labels);
-        // printf("Score: %d\n", snake_i);
-        // printf("Quit\n");
 
         write(STDOUT_FILENO, game_screen_b, game_screen_b_size);
 #if DEBUG
@@ -415,6 +422,30 @@ void start_game() {
         // system("clear");
     }
     free(snake);
+
+    int* records = read_record_board(RECORD_FILE);
+    size_t records_size = 0;
+    int* new_records = NULL;
+    if (!(records == NULL)) {
+        records_size = records[0];
+        new_records = malloc(records_size * sizeof(int));
+        for (size_t i = 1; i < records_size + 1; ++i)
+            new_records[i - 1] = records[i];
+        free(records);
+        qsort((void*)new_records, records_size, sizeof(new_records[0]), comparator);
+    }
+    if (records_size < MAX_RECORDS_AMOUNT) {
+        records_size += 1;
+        new_records = realloc(new_records, records_size * sizeof(int));
+        if (new_records == NULL) exit(1);
+    }
+    new_records[records_size - 1] = snake_i - 1;
+#if DEBUG
+    printf("Fisrt item updated records = %d\n", new_records[0]);
+#endif
+    qsort((void*)new_records, records_size, sizeof(new_records[0]), comparator);
+    save_record_board(RECORD_FILE, new_records, records_size);
+
     sleep(1);
     pthread_cancel(id_read_input);
     pthread_join(id_read_input, NULL);
@@ -423,6 +454,58 @@ void start_game() {
     write(STDOUT_FILENO, "\x1b[?25h", 6);
     set_canonical_terminal();
     return;
+}
+
+int* read_record_board(const char* file_path) {
+    FILE* f = fopen(file_path, "rb");
+    if (f == NULL)
+        return NULL;
+    size_t records_size = 0;
+    size_t read = fread(&records_size, sizeof(records_size), 1, f);
+#if DEBUG
+    printf("Readed size = %zu\n", records_size);
+#endif
+    if (!(read == 1)) {
+        fprintf(stderr, "Error: Cannot read size of record board\n");
+        fclose(f);
+        exit(1);
+    }
+    int* records = malloc(sizeof(int) * records_size + sizeof(int));
+    /* Writing size of array at the start of it xd,
+     really need to create struct for dynamic arrays */
+    records[0] = records_size;
+    read = fread(records + 1, sizeof(int), records_size, f);
+#if DEBUG
+    printf("First readed item = %d\n"
+            "Second readed item = %d\n", *(records + 1), records[2]);
+#endif
+    fclose(f);
+    if (!(read == records_size)) {
+        fprintf(stderr, "Error: Cannot read record board\n");
+        exit(1);
+    }
+    return records;
+}
+
+void save_record_board(
+        const char* file_path,
+        const int records[],
+        const size_t records_size
+        ) {
+    FILE* f = fopen(file_path, "wb");
+    size_t total_writed = 0;
+#if DEBUG
+    printf("First save index before save = %d\n", records[0]);
+#endif
+    size_t writed = fwrite(&records_size, sizeof(records_size), 1, f);
+    total_writed += writed;
+    writed = fwrite(records, sizeof(int), records_size, f);
+    total_writed += writed;
+    fclose(f);
+    if (!(total_writed == records_size + 1)) {
+        fprintf(stderr, "Error: Cannot write record board\n");
+        exit(1);
+    }
 }
 
 void set_raw_terminal() {
@@ -505,4 +588,48 @@ void *read_input(void*) {
         }
     }
     return NULL;
+}
+
+void open_record_board() {
+    while (1) {
+        char buffer[200] = "\0";
+        strcat(buffer, "----------------\n");
+        strcat(buffer, "Record Board\n");
+        strcat(buffer, "----------------\n");
+        int* records = read_record_board(RECORD_FILE);
+        if (records == NULL) {
+            strcat(buffer, "Record board is empty. Play to fill it.\n");
+        } else {
+            size_t records_size = records[0];
+            for (size_t i = 0; i < records_size; ++i) {
+                char* formated;
+                asprintf(&formated, "%zu. %d\n", i + 1, records[i + 1]);
+                strcat(buffer, formated);
+                free(formated);
+            }
+        }
+        strcat(buffer, "\nQuit\n\nInput: ");
+        printf("%s", buffer);
+
+        char input_buffer[INPUT_BUFFER_SIZE];
+        fgets(input_buffer, INPUT_BUFFER_SIZE, stdin);
+        input_buffer[strcspn(input_buffer, "\n")] = 0;
+        if (!strcmp(input_buffer, "quit")) {
+            system("clear");
+            return;
+        } else {
+            printf("Enter quit to proceed\n");
+            sleep(1);
+            system("clear");
+        }
+    }
+    return;
+}
+
+int comparator(const void* a, const void* b) {
+    int x = *(const int*)a;
+    int y = *(const int*)b;
+    if (x < y) return 1;
+    if (x > y) return -1;
+    return 0;
 }
